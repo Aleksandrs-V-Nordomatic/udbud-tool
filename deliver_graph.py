@@ -77,11 +77,13 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import changes
 import net
@@ -160,6 +162,29 @@ def graph_token():
                  env("GRAPH_CLIENT_SECRET"))
 
 
+class Login:
+    """The access token of a delivery that may outlive it.
+
+    Graph's token lasts about an hour. On 23 and 24 December 2026 one Danish procurement of five
+    thousand documents took longer than that, the delivery died on HTTP 401 both nights, and each
+    night began it again from nothing. This stands wherever a token string does: written into a
+    header it is the token, asked for anew once it is `RENEW_AFTER` seconds old. Safe between threads.
+    """
+
+    RENEW_AFTER = 40 * 60
+
+    def __init__(self, ask=None, clock=time.monotonic):
+        self._ask, self._clock = ask or graph_token, clock
+        self._lock = threading.Lock()
+        self._token, self._since = self._ask(), clock()
+
+    def __str__(self):
+        with self._lock:
+            if self._clock() - self._since >= self.RENEW_AFTER:
+                self._token, self._since = self._ask(), self._clock()
+            return self._token
+
+
 def token(tenant, client_id, client_secret):
     body = urllib.parse.urlencode({
         "client_id": client_id,
@@ -194,7 +219,7 @@ def get(url, tok, tries=4):
     """
     for attempt in range(tries):
         req = urllib.request.Request(url)
-        req.add_header("Authorization", "Bearer " + tok)
+        req.add_header("Authorization", "Bearer %s" % tok)
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
                 return r.read()
@@ -252,7 +277,7 @@ def put(url, data, tok, content_type="application/octet-stream", tries=5):
     """
     for attempt in range(tries):
         req = urllib.request.Request(url, data=data, method="PUT")
-        req.add_header("Authorization", "Bearer " + tok)
+        req.add_header("Authorization", "Bearer %s" % tok)
         req.add_header("Content-Type", content_type)
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
@@ -286,7 +311,7 @@ def upload_stream(drive, dest, stream, size, tok):
         "%s/drives/%s/root:/%s:/createUploadSession" % (GRAPH, drive, safe),
         data=json.dumps({"item": {"@microsoft.graph.conflictBehavior": "replace"}}).encode(),
         method="POST")
-    req.add_header("Authorization", "Bearer " + tok)
+    req.add_header("Authorization", "Bearer %s" % tok)
     req.add_header("Content-Type", "application/json")
     session, _ = net.open_url(req, timeout=60, parse=json.loads)
     url = session["uploadUrl"]
@@ -325,6 +350,28 @@ def upload_stream(drive, dest, stream, size, tok):
 def upload(drive, dest, data, tok):
     """PUT one in-memory file. Paths are escaped, and destinations never reach stdout."""
     upload_stream(drive, dest, io.BytesIO(data), len(data), tok)
+
+
+def upload_many(drive, files, tok, lanes=8):
+    """PUT many in-memory files, `(destination, bytes)`, several at a time. Returns when all are there.
+
+    For files whose order does not matter, the texts of one home. The first failure ends the
+    delivery like any other: files not yet begun are not sent, those under way finish first.
+    """
+    failed = threading.Event()
+
+    def send(dest, data):
+        if failed.is_set():
+            return
+        try:
+            upload(drive, dest, data, tok)
+        except BaseException:
+            failed.set()
+            raise
+
+    with ThreadPoolExecutor(max_workers=lanes) as pool:
+        for one in [pool.submit(send, dest, data) for dest, data in files]:
+            one.result()
 
 
 def upload_file(drive, dest, path, tok):

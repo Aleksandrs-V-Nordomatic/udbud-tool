@@ -50,7 +50,7 @@ def _drive():
                 code = country.resolve(os.environ.get("EIS_COUNTRY") or "DK", os.environ)
                 _DRIVE.update(drive=graph.env("GRAPH_DRIVE_ID"),
                               base=country.destination(graph.env("GRAPH_DEST_ROOT"), code),
-                              tok=graph.graph_token())
+                              tok=graph.Login())
             except BaseException:              # deliver_graph exits on a failed request
                 _DRIVE.update(drive=None, base=None, tok=None)
     if _DRIVE["tok"] is None:

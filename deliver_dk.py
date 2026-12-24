@@ -272,8 +272,12 @@ def deliver(out_root, date, run_id, drive, base, tok):
             graph.upload(drive, "%s/%s.zip" % (home_root, pid), archive, tok)
             files += 1
             bytes_sent += len(archive)
+            # The texts several at a time, everything else after them and in its order.
+            texts = [(rel, data) for rel, data in to_send if rel.startswith("doc/")]
+            graph.upload_many(drive, [("%s/%s" % (home_root, rel), data) for rel, data in texts], tok)
             for rel, data in to_send:
-                graph.upload(drive, "%s/%s" % (home_root, rel), data, tok)
+                if not rel.startswith("doc/"):
+                    graph.upload(drive, "%s/%s" % (home_root, rel), data, tok)
                 files += 1
                 bytes_sent += len(data)
             state_bytes = json.dumps(current, ensure_ascii=False).encode("utf-8")
@@ -436,7 +440,7 @@ def main(argv=None):
 
     if not args.date:
         ap.error("--date is required unless --check is given")
-    tok = graph.graph_token()
+    tok = graph.Login()
 
     out_root = os.path.join(args.out, code)
     result = deliver(out_root, args.date, args.run_id or None, drive, base, tok)

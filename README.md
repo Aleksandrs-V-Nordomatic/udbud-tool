@@ -343,6 +343,26 @@ the documents carried.
 drive, tok)` takes each `doc/<key>.md` of the state that is not on disk out of the home's archive on
 the drive, then one by one, and answers how many it could not find.
 
+**A delivery may outlive its login.** Graph's token lasts about an hour. On 23 and 24 December 2026 one
+new procurement of more than five thousand texts took longer, the delivery died on HTTP 401 on both
+nights, and each night began the home again. Two things changed:
+
+- `deliver_graph.Login(ask=None, clock=time.monotonic)` stands wherever a token string stands. It asks
+  for a token when it is made; `str(login)` is that token, and from `Login.RENEW_AFTER` (2400) seconds
+  after the last ask on, `str(login)` asks once more and answers the new one. `ask` is a function
+  without arguments, `graph_token` by default. Several threads may read one `Login`: a renewal is
+  asked for once. Every request writes `Bearer %s` with it, so a plain string still works. The
+  delivery and `homes.py` use it.
+- `deliver_graph.upload_many(drive, files, tok, lanes=8)` takes `(destination, bytes)` pairs and calls
+  `upload(drive, destination, bytes, tok)` for each, up to `lanes` at a time. It returns when all are
+  there. When one fails, its exception (`SystemExit` included) is raised, and files not yet begun are
+  not sent.
+
+In `deliver_dk.deliver` only the texts of a home, `doc/…`, go through `upload_many`: the archive goes
+before them, and every other file after them, one by one, in the order they had: `index.json` last of
+the home's files, then `state.json`. A failed text therefore leaves no `index.json` and no
+`state.json` of that night.
+
 **An index that moved is delivered, even when the tender did not.** A procurement whose fingerprint
 did not move writes only `seen.json` and `runs/<date>.json` — but its `index.json` can still have
 moved: a new note from the host on a gated home, the vendor page's `documents_listing`. So the
