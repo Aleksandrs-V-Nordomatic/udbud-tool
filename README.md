@@ -125,7 +125,14 @@ Two notices of one procedure in one window make one home; the older is named und
 newest notice its home has carried (`homes.newest_published(held)`) is compared with the `published`
 of the notice the run is about to read. When the home's is later, the tender is not fetched and the
 home is left as it is: the notice is named under `superseded` in `changes.json`, with `kept_home`
-set to the home's later `published`, and it is not among the day's `tenders`. A watched tender kept
+set to the home's later `published`, and it is not among the day's `tenders`.
+
+**A watched tender whose amendment stands on TED alone is read from TED.** When the home of a
+watched tender holds a later notice than udbud.dk answers, `dk_ted.procedure(<pid>)` is asked. A
+live notice published on the same day as the home's, or later, takes the place of the portal's: it
+is fetched, listed under `tenders` with `watched: true`, and the portal's older one is named under
+`superseded` without `kept_home`. When TED has none, has an older one or does not answer, the tender
+is kept as above. TED is not asked for a tender of the window that nobody watches. A watched tender kept
 that way is also listed in `day.json`'s `lost` with `watched: true` and a reason that says the home
 holds a newer notice; a tender of the window is not lost, because the window was read whole. Seen on
 24 Nov 2026: reading 17 Nov after 23 Nov put a tender's first notice back over its amendment. The

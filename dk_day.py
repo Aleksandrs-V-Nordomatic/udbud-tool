@@ -105,6 +105,21 @@ def _newest(target):
     return None
 
 
+def _ted_as_new_as(kept, target):
+    """`(target, document)` of a watched tender from TED when its notice is not older than `kept`,
+    the one the home holds; else `(None, None)`. TED not answering is the same as TED not having it.
+    """
+    try:
+        found, document = dk_ted.procedure(target["pid"])
+    except Exception as exc:
+        dk_page.log("  TED was not asked for %s: %s" % (target["pid"], str(exc)[:120]))
+        return None, None
+    if found is None or (found.get("published") or "") < kept:
+        return None, None
+    found["watched"] = True
+    return found, document
+
+
 def _watched_on_ted(reference):
     """A watched tender udbud.dk knows nothing about, as TED holds it.
 
@@ -284,6 +299,14 @@ def run(date, out_root, limit=None, run_id=None, policy=None, watch=None, date_t
         # lookup above holds inside one run; the home's own history holds when the portal did not
         # answer, or for a notice TED handed over.
         kept = homes.newest_published(held)
+        # An amendment may stand on TED alone. A watched home that took it is read again from TED:
+        # from 11 to 24 Dec 2026 one card's documents were not looked at, on every one of the nights.
+        if kept and target.get("watched") and target.get("published") and kept > target["published"]:
+            amended, document = _ted_as_new_as(kept, target)
+            if amended is not None:
+                superseded.append(_summary(target))
+                target = amended
+                documents[target["notice_id"]] = document
         if kept and target.get("published") and kept > target["published"]:
             superseded.append(dict(_summary(target), kept_home=kept))
             if target.get("watched"):
