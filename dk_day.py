@@ -111,7 +111,7 @@ def _watched_on_ted(reference):
     Only when the portal has no notice of the procedure at all. One it knows and no longer lists as
     live was awarded or withdrawn, and TED's old competition notice must not bring it back.
     """
-    if dk_targets.procedure(reference):
+    if any(dk_targets.is_own(t, reference) for t in dk_targets.procedure(reference)):
         return None, None
     return dk_ted.procedure(reference)
 

@@ -77,9 +77,16 @@ is whatever the buyer typed — Holbæk Kommune's is `Holbæk Kommune`, and two 
 carry `KYC#1` — so `int-` would put two plans in one home. A plan that does print a procedure is
 keyed on it like a competition. udbud.dk and TED key a plan the same way, so both open one home.
 
-A card is **held by its procedure id**. The search's free text matches a procedure id and a
-notice id exactly and does not match a TED number, so `--targets` and `fetch` take a procedure id
-(`DK:<uuid>` or the bare uuid); a notice id is followed to its procedure's newest live notice. A
+A card is **held by its procedure id**. The search's free text finds a procedure id and a
+notice id and does not match a TED number, so `--targets` and `fetch` take a procedure id
+(`DK:<uuid>` or the bare uuid). **The search also answers with strangers**: notices that share a
+piece of the id come beside the right one, sometimes above it, and alone when the portal does not
+hold the id. So `dk_targets.is_own(target, reference)` reads a found notice's page and keeps it
+only when the page names the procedure asked for, or the notice itself carries the id asked for
+(`<noticeId>` or `notice-<noticeId>`, any case of letters). `dk_targets.one` skips every other
+notice and answers `None` when none is left, and only a notice of its own counts as "the portal
+knows it" when a watched tender is looked for on TED. Measured on 25 Dec 2026: of twenty watched
+cards three had been read as a cleaning contract or a garage's warranty, one of them for a month; a notice id is followed to its procedure's newest live notice. A
 plan's card is held by its home's name, `DK:notice-<noticeId>` or `notice-<noticeId>`: the lookup
 searches for the notice id (lower-cased), keeps only the notice that carries exactly that id, in any case — the free text also
 matches a notice that merely mentions it (measured: Amgros' plan `a183b490-…` came back under an

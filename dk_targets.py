@@ -123,10 +123,11 @@ def _bare(reference):
 def procedure(reference):
     """Every notice the portal holds for a procedure, newest first.
 
-    The free-text search matches a `procedureId` and a `noticeId` exactly -- measured: a
-    procedure id returned its two notices, a notice id its one -- and does NOT match a TED number,
-    which it splits into words. So a watched tender is held by its procedure id, and a plan, which
-    prints none, by `notice-<noticeId>`: the home's key, of which the search is given the notice id.
+    The free-text search finds a `procedureId` and a `noticeId`, and beside them, or instead of
+    them, notices that share a piece of the id: `is_own` tells them apart. It does NOT match a TED
+    number, which it splits into words. So a watched tender is held by its procedure id, and a
+    plan, which prints none, by `notice-<noticeId>`: the home's key, of which the search is given
+    the notice id.
     """
     reference = _bare(reference)
     notice_id = reference[len("notice-"):].lower() if _PLAN_HOME.match(reference) else None
@@ -144,25 +145,39 @@ def procedure(reference):
     return found
 
 
+def is_own(target, reference):
+    """Whether a found notice is the one asked for, by its procedure or by its own id.
+
+    A search row does not say which procedure it belongs to, so a notice not yet read is read first.
+    """
+    if not target.get("pid"):
+        dk_page.enrich(target, dk_page.detail(target["notice_id"], target["notice_version"],
+                                              target["npn"]))
+    notice_id = str(target.get("notice_id") or "").lower()
+    return _bare(reference).lower() in (str(target["pid"]).lower(), notice_id, "notice-" + notice_id)
+
+
 def one(reference):
     """The newest live notice of a procedure, enriched from its detail, or None.
+
+    The search answers an id it does not hold with notices that share a piece of it, so a notice
+    counts only when its own page names the procedure or the notice asked for. Between 27 Nov and
+    24 Dec 2026 three watched cards were read as a cleaning contract and a garage's warranty.
 
     A notice id finds one notice; its procedure is then asked for again, so an amendment
     published since is the one returned. A competition is answered before a plan of the same
     procedure, whichever is newer; a plan is answered only where the procedure has no live
     competition -- which is every plan measured so far, since none printed a procedure.
     """
-    plan = None
+    wanted, plan = _bare(reference).lower(), None
     for target in procedure(reference):
-        document = dk_page.detail(target["notice_id"], target["notice_version"], target["npn"])
-        dk_page.enrich(target, document)
-        if target.get("procedure_id") and target["procedure_id"].lower() != str(reference).lower():
-            newer = [t for t in procedure(target["procedure_id"]) if dk_page.supersedes(t, target)]
+        if not is_own(target, wanted):
+            continue
+        own = str(target.get("procedure_id") or "").lower()
+        if own and own != wanted:
+            newer = [t for t in procedure(own) if dk_page.supersedes(t, target)]
             newer.sort(key=lambda t: t.get("kind") not in dk_page.BID_KINDS)   # a competition first
-            if newer and newer[0]["notice_id"] != target["notice_id"]:
-                target = newer[0]
-                dk_page.enrich(target, dk_page.detail(target["notice_id"],
-                                                      target["notice_version"], target["npn"]))
+            target = next((t for t in newer if is_own(t, own)), target)
         if target.get("kind") in dk_page.BID_KINDS:
             return target
         if plan is None and dk_page.is_live(target):
