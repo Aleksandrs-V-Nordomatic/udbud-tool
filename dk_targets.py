@@ -20,8 +20,7 @@ day by day, and a day too big for one page is asked again until every distinct n
 WEEKENDS ARE EMPTY. Three weekend days of three measured in November carried 0 notices, and so
 did the Sunday 2026-08-30 in September. So an empty window that covers only Saturday and Sunday
 is a normal empty day, and an empty window over a weekday is a broken crawl until shown
-otherwise. Public holidays look like weekdays here and will read as a failed discovery once a
-year each -- the honest direction to be wrong in.
+otherwise. `quiet_days.py` shows it for a public holiday.
 
     python3 dk_targets.py 2026-09-02
 """
