@@ -36,6 +36,7 @@ import homes
 import dk_recon
 import dk_targets
 import dk_ted
+import quiet_days
 
 try:
     import changes as changes_mod
@@ -154,8 +155,11 @@ def run(date, out_root, limit=None, run_id=None, policy=None, watch=None, date_t
     targets = [dk_page.notice(r) for r in raw]
     # AN EMPTY WINDOW OVER A WEEKDAY IS A BROKEN CRAWL until shown otherwise. Every way the
     # search can break returns an empty list, and left unsaid that is a green, empty morning.
-    discovery_failed = bool(discovery_error) or (
-        bool(dk_targets.publishing_days(date_from, date_to)) and not targets)
+    # A public holiday is shown by the same search still finding an ordinary day.
+    working = dk_targets.publishing_days(date_from, date_to)
+    public_holiday = not targets and not discovery_error and quiet_days.rested(
+        working, lambda d: dk_targets.rows(d, d)[1])
+    discovery_failed = bool(discovery_error) or (bool(working) and not targets and not public_holiday)
 
     failed = []
     documents = {}
@@ -375,7 +379,7 @@ def run(date, out_root, limit=None, run_id=None, policy=None, watch=None, date_t
     common = {"date": folder, "window": {"from": date_from, "to": date_to}, "country": "DK",
               "run_id": run_id, "written_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "complete": complete, "discovery_failed": discovery_failed,
-              "discovery_error": discovery_error}
+              "discovery_error": discovery_error, "public_holiday": public_holiday}
 
     changes = dict(common, **{
         "schema": "day-changes/1",

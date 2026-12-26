@@ -455,8 +455,8 @@ Measured: 2026-09-02 42 = 42 rows, EU 40 = TED 40; 2026-11-13 39 = 39, 36 = 36; 
 0 = 0. A national notice has no TED number; control 1 holds it.
 
 An empty window over a weekday is a broken crawl until shown otherwise; an empty weekend is a
-normal empty day. A public holiday reads as a failed discovery, which is the honest direction to be
-wrong in.
+normal empty day. An empty public holiday is believed when the same search still finds the last
+ordinary working day before it (`quiet_days.py`); the day then carries `public_holiday`.
 
 ## The recall gate
 
